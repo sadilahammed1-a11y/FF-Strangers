@@ -1,55 +1,79 @@
 <!doctype html>
-<html lang="bn">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FF Stranger Chat </title>
+<title>FF Stranger Chat</title>
 <style>
-:root{--bg:#f1efff;--card:#fff;--ink:#211b45;--me:#5b45e0}
-@media(prefers-color-scheme:dark){:root{--bg:#14112b;--card:#221d45;--ink:#eeebff}}
+:root{--bg:#f1efff;--card:#fff;--ink:#211b45;--me:#5b45e0;color-scheme:light}
+:root.dark{--bg:#14112b;--card:#221d45;--ink:#eeebff;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0 auto;height:100dvh;display:flex;flex-direction:column;max-width:520px;padding:14px;gap:12px;background:var(--bg);color:var(--ink);font:16px/1.5 sans-serif}
 header{text-align:center}
-h1{margin:0;font-size:2rem;color:var(--me)}
+h1{margin:0;font-size:1.8rem;color:var(--me)}
 header p{margin:0;opacity:.75}
 [hidden]{display:none!important}
-#start{display:grid;gap:14px;background:var(--card);padding:20px;border-radius:22px;margin-block:auto}
+#start{display:grid;gap:14px;background:var(--card);padding:20px;border-radius:22px;margin-block:auto;overflow-y:auto}
 #start label{display:grid;gap:6px;font-weight:600}
 #start label.check{display:flex;gap:10px;font-weight:400}
 select,input,button{font:inherit;padding:12px;border-radius:14px;border:1px solid #9990c8;background:var(--card);color:var(--ink)}
 input[type=checkbox]{width:20px;height:20px;flex:none}
 button{background:var(--me);color:#fff;border:0;font-weight:600}
+#theme{align-self:flex-end;padding:6px 12px}
+#invite{background:var(--card);border:2px solid var(--me);border-radius:16px;padding:12px;display:grid;gap:8px}
 small{opacity:.7}
 #chat{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
 #log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-#log p{margin:0;padding:9px 14px;border-radius:18px 18px 18px 4px;background:var(--card);align-self:flex-start;max-width:80%;overflow-wrap:anywhere}
-#log p.me{align-self:flex-end;background:var(--me);color:#fff;border-radius:18px 18px 4px 18px}
+#log p{margin:0;padding:9px 14px;border-radius:18px;background:var(--card);align-self:flex-start;max-width:80%;overflow-wrap:anywhere}
+#log p.me{align-self:flex-end;background:var(--me);color:#fff}
 #log p.info{align-self:center;background:none;opacity:.7;font-size:.9rem}
 .row{display:flex;gap:8px}
-.row input{flex:1;min-width:0}
-.top button{flex:1;padding:8px}
+.row input,.row .grow{flex:1;min-width:0}
+.top button{flex:1;padding:8px 2px;font-size:.9rem}
 footer{text-align:center;font-size:.85rem;opacity:.7}
 </style>
 </head>
 <body>
-<header><h1>FF Stranger Chat </h1><p>নাম ছাড়া, লগিন ছাড়া গল্প করুন</p></header>
+<button id="theme"></button>
+<header><h1>FF Stranger Chat</h1><p>Chat without a name or login</p></header>
+<div id="invite" hidden><b id="who"></b><div class="row"><button id="yes" class="grow">Accept</button><button id="no" class="grow">Decline</button></div></div>
 <div id="start">
-  <label>আমি <select id="gender"><option value="male">👦 ছেলে</option><option value="female">👧 মেয়ে</option></select></label>
-  <label>কথা বলতে চাই <select id="want"><option value="any">যে কারো সাথে</option><option value="female">মেয়ের সাথে</option><option value="male">ছেলের সাথে</option></select></label>
-  <label class="check"><input type="checkbox" id="age"> আমার বয়স ১৮+ এবং আমি ভদ্র আচরণ করব</label>
-  <button id="go">💬 চ্যাট শুরু করুন</button>
-  <small>ব্যক্তিগত তথ্য, ছবি বা টাকা কাউকে দেবেন না। অন্যজনের পরিচয় যাচাই করা হয় না।</small>
+  <label>I am <select id="gender"><option value="male">👦 Boy</option><option value="female">👧 Girl</option></select></label>
+  <label>I want to talk with <select id="want"><option value="any">Anyone</option><option value="female">A girl</option><option value="male">A boy</option></select></label>
+  <label class="check"><input type="checkbox" id="age"> I am 18+ and will behave politely</label>
+  <button id="go">💬 Start chat</button>
+  <div id="friends" style="display:grid;gap:8px"></div>
+  <small>Never share personal information, photos or money. Identities are not verified.</small>
 </div>
 <div id="chat" hidden>
-  <div class="row top"><button id="next">পরের জন</button><button id="report">রিপোর্ট</button><button id="back">বন্ধ</button></div>
+  <div class="row top"><button id="next">Next</button><button id="add">➕ Friend</button><button id="report">Report</button><button id="back">Close</button></div>
   <div id="log"></div>
-  <form class="row" id="form"><input id="text" maxlength="500" autocomplete="off" placeholder="মেসেজ লিখুন"><button>পাঠান</button></form>
+  <form class="row" id="form"><input id="text" maxlength="500" autocomplete="off" placeholder="Type a message"><button>Send</button></form>
 </div>
 <footer>Made by SADIL AHAMMED</footer>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const socket = io();
+const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+function theme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  $('theme').textContent = dark ? '☀️ Light' : '🌙 Dark';
+}
+theme(read('theme') !== 'light');
+$('theme').onclick = () => {
+  const dark = !document.documentElement.classList.contains('dark');
+  write('theme', dark ? 'dark' : 'light');
+  theme(dark);
+};
+
+let friends = [];
+try { friends = JSON.parse(read('friends')) || []; } catch {}
+const register = () => socket.emit('register', friends.map(f => f.key));
+const save = () => { write('friends', JSON.stringify(friends)); register(); render(); };
+
 function add(text, cls = '') {
   const p = document.createElement('p');
   p.textContent = text;
@@ -57,16 +81,62 @@ function add(text, cls = '') {
   $('log').append(p);
   $('log').scrollTop = $('log').scrollHeight;
 }
-function find() {
-  $('log').textContent = '';
-  socket.emit('find', { gender: $('gender').value, want: $('want').value });
-}
 function show(chat) { $('start').hidden = chat; $('chat').hidden = !chat; }
-$('go').onclick = () => {
-  if (!$('age').checked) return alert('আগে টিক দিন।');
-  show(true); find();
+function ready() {
+  if ($('age').checked) return true;
+  alert('Please tick the 18+ box first.');
+  return false;
+}
+function open() { show(true); $('log').textContent = ''; }
+function find() { open(); socket.emit('find', { gender: $('gender').value, want: $('want').value }); }
+
+function button(text, action, parent) {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.onclick = action;
+  parent.append(b);
+  return b;
+}
+function render() {
+  $('friends').textContent = '';
+  friends.forEach((f, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    $('friends').append(row);
+    button('📨 Invite ' + f.name, () => {
+      if (!ready()) return;
+      open();
+      socket.emit('invite', { key: f.key, gender: $('gender').value });
+    }, row).className = 'grow';
+    button('✕', () => {
+      if (!confirm('Remove this friend?')) return;
+      friends.splice(i, 1);
+      save();
+    }, row);
+  });
+}
+render();
+
+let pending = null;
+socket.on('connect', register);
+socket.on('invite', key => {
+  const f = friends.find(x => x.key === key);
+  if (!f) return;
+  pending = key;
+  $('who').textContent = '📨 ' + f.name + ' invited you to chat';
+  $('invite').hidden = false;
+  if (navigator.vibrate) navigator.vibrate(300);
+});
+$('yes').onclick = () => {
+  if (!ready()) return show(false);
+  $('invite').hidden = true;
+  socket.emit('accept', { key: pending, gender: $('gender').value });
 };
+$('no').onclick = () => { $('invite').hidden = true; socket.emit('decline', pending); };
+
+$('go').onclick = () => { if (ready()) find(); };
 $('next').onclick = find;
+$('add').onclick = () => socket.emit('friend');
 $('back').onclick = () => { socket.emit('stop'); show(false); };
 $('report').onclick = () => socket.emit('report');
 $('form').onsubmit = e => {
@@ -74,14 +144,20 @@ $('form').onsubmit = e => {
   if ($('text').value.trim()) socket.emit('msg', $('text').value);
   $('text').value = '';
 };
-socket.on('waiting', () => add('কাউকে খোঁজা হচ্ছে…', 'info'));
-socket.on('matched', g => { $('log').textContent = ''; add('একজন ' + (g === 'male' ? 'ছেলে' : 'মেয়ে') + ' যুক্ত হয়েছে।', 'info'); });
+socket.on('friendAdded', key => {
+  const name = (prompt('Give your friend a name') || 'Friend').slice(0, 20);
+  friends.push({ key, name });
+  save();
+  add('Friend saved.', 'info');
+});
+socket.on('waiting', () => add('Looking for someone…', 'info'));
+socket.on('matched', g => { $('invite').hidden = true; open(); add((g === 'male' ? 'A boy' : 'A girl') + ' joined.', 'info'); });
 socket.on('msg', t => add(t));
 socket.on('sent', t => add(t, 'me'));
 socket.on('note', t => add(t, 'info'));
-socket.on('left', () => add('অন্যজন চলে গেছে। "পরের জন" চাপুন।', 'info'));
-socket.on('banned', () => add('রিপোর্টের কারণে আপনাকে ২৪ ঘণ্টার জন্য ব্লক করা হয়েছে।', 'info'));
-socket.on('disconnect', () => add('সংযোগ বিচ্ছিন্ন। "পরের জন" চাপুন।', 'info'));
-</script><script src="/friend.js"></script>
+socket.on('left', () => add('The other person left. Tap "Next".', 'info'));
+socket.on('banned', () => add('You are blocked for 24 hours because of reports.', 'info'));
+socket.on('disconnect', () => add('Disconnected. Tap "Next".', 'info'));
+</script>
 </body>
 </html>
