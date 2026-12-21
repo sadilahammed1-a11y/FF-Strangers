@@ -83,3 +83,46 @@ io.on('connection', s => {
 });
 
 server.listen(process.env.PORT || 3000, () => console.log('http://localhost:3000'));
+const friendWait = new Map();
+io.on('connection', s => {
+  const drop = () => {
+    if (friendWait.get(s.waitKey) === s) friendWait.delete(s.waitKey);
+    s.waitKey = s.asked = null;
+  };
+  s.on('find', drop);
+  s.on('stop', drop);
+  s.on('disconnect', drop);
+  s.on('friend', () => {
+    const p = s.partner;
+    if (!p) return;
+    s.asked = p;
+    if (p.asked !== s) {
+      s.emit('note', 'অনুরোধ পাঠানো হয়েছে।');
+      return p.emit('note', 'অন্যজন বন্ধু হতে চায়। রাজি থাকলে "➕ বন্ধু" চাপুন।');
+    }
+    const key = require('crypto').randomUUID();
+    s.emit('friendAdded', key);
+    p.emit('friendAdded', key);
+    s.asked = p.asked = null;
+  });
+  s.on('callFriend', d => {
+    if (banned.get(ipOf(s)) > Date.now()) return s.emit('banned');
+    if (!d || typeof d.key !== 'string' || d.key.length > 40 || !['male', 'female'].includes(d.gender)) return;
+    drop();
+    leave(s);
+    s.data = { gender: d.gender, want: 'any' };
+    const o = friendWait.get(d.key);
+    if (o && o !== s) {
+      friendWait.delete(d.key);
+      o.waitKey = null;
+      s.partner = o;
+      o.partner = s;
+      s.emit('matched', o.data.gender);
+      o.emit('matched', s.data.gender);
+    } else {
+      s.waitKey = d.key;
+      friendWait.set(d.key, s);
+      s.emit('note', 'বন্ধুর অপেক্ষায়… তাকেও এখন আপনার নামে চাপতে হবে।');
+    }
+  });
+});
