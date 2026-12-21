@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>অচেনা আড্ডা</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#16302b;--me:#0f6e5c}
+@media(prefers-color-scheme:dark){:root{--bg:#10201c;--card:#1b302a;--ink:#e6f0ed}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;max-width:600px;margin-inline:auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Hind Siliguri",sans-serif;padding:12px;gap:10px}
+h1{margin:0;font-size:1.4rem}
+[hidden]{display:none!important}
+#start{display:grid;gap:14px}
+#chat{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+#log p{margin:0;padding:8px 12px;border-radius:14px;background:var(--card);align-self:flex-start;max-width:80%;overflow-wrap:anywhere}
+#log p.me{align-self:flex-end;background:var(--me);color:#fff}
+#log p.info{align-self:center;background:none;opacity:.7;font-size:.9rem}
+select,input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #8aa;background:var(--card);color:var(--ink)}
+button{background:var(--me);color:#fff;border:0;cursor:pointer}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<h1>অচেনা আড্ডা</h1>
+<div id="start">
+  <label>আমি <select id="gender"><option value="male">ছেলে</option><option value="female">মেয়ে</option></select></label>
+  <label>কথা বলতে চাই <select id="want"><option value="any">যে কারো সাথে</option><option value="female">মেয়ের সাথে</option><option value="male">ছেলের সাথে</option></select></label>
+  <label><input type="checkbox" id="age"> আমার বয়স ১৮+ এবং আমি ভদ্র আচরণ করব</label>
+  <small>ব্যক্তিগত তথ্য, ছবি বা টাকা কাউকে দেবেন না। অন্যজনের ছেলে/মেয়ে পরিচয় যাচাই করা হয় না।</small>
+  <button id="go">চ্যাট শুরু করুন</button>
+</div>
+<div id="chat" hidden>
+  <div class="row"><button id="next">পরের জন</button><button id="report">রিপোর্ট</button><button id="back">বন্ধ</button></div>
+  <div id="log"></div>
+  <form class="row" id="form"><input id="text" maxlength="500" autocomplete="off" placeholder="মেসেজ লিখুন"><button>পাঠান</button></form>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const socket = io();
+function add(text, cls = '') {
+  const p = document.createElement('p');
+  p.textContent = text;
+  p.className = cls;
+  $('log').append(p);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function find() {
+  $('log').textContent = '';
+  socket.emit('find', { gender: $('gender').value, want: $('want').value });
+}
+function show(chat) { $('start').hidden = chat; $('chat').hidden = !chat; }
+$('go').onclick = () => {
+  if (!$('age').checked) return alert('আগে টিক দিন।');
+  show(true); find();
+};
+$('next').onclick = find;
+$('back').onclick = () => { socket.emit('stop'); show(false); };
+$('report').onclick = () => socket.emit('report');
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if ($('text').value.trim()) socket.emit('msg', $('text').value);
+  $('text').value = '';
+};
+socket.on('waiting', () => add('কাউকে খোঁজা হচ্ছে…', 'info'));
+socket.on('matched', g => { $('log').textContent = ''; add('একজন ' + (g === 'male' ? 'ছেলে' : 'মেয়ে') + ' যুক্ত হয়েছে।', 'info'); });
+socket.on('msg', t => add(t));
+socket.on('sent', t => add(t, 'me'));
+socket.on('note', t => add(t, 'info'));
+socket.on('left', () => add('অন্যজন চলে গেছে। "পরের জন" চাপুন।', 'info'));
+socket.on('banned', () => add('রিপোর্টের কারণে আপনাকে ২৪ ঘণ্টার জন্য ব্লক করা হয়েছে।', 'info'));
+socket.on('disconnect', () => add('সংযোগ বিচ্ছিন্ন। "পরের জন" চাপুন।', 'info'));
+</script>
+</body>
+</html>
